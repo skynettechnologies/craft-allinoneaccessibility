@@ -53,7 +53,7 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+/* :root[data-theme="dark"] {
   --bg: #141417;
   --surface: #1d1d21;
   --surface-2: #26262b;
@@ -99,4 +99,4 @@
     --shadow: none;
     color-scheme: dark;
   }
-}
+} */

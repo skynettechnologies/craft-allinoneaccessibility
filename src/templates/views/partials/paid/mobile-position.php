@@ -35,7 +35,7 @@
             <!-- Center cell: mini website with the icon at the selected mobile position -->
             <div class="aioa-pos-center" aria-hidden="true">
               <span class="aioa-mini-label">Mobile view</span>
-              <span class="aioa-mini-widget" id="mini-widget-mobile" style="--gx:1;--gy:1"><img class="iconimg" src="<?php echo  e($iconBase); ?>/aioa-icon-type-1.svg" alt="" /></span>
+              <span class="aioa-mini-widget" id="mini-widget-mobile" style="--gx:1;--gy:1"><img class="iconimg" src="<?php echo e($iconBase); ?>aioa-icon-type-1.svg" alt="" /></span>
             </div>
           <?php else : ?>
             <div class="aioa-pos-option">

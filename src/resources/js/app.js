@@ -35,25 +35,13 @@
   let euRequest = null;     // the one ipapi.co request of this page
 
   /** Show the error view; Try again only helps when there is a website to load */
-function showError(message, title) {
-    const errorTitle = $('#settings-error-title');
-    const errorMessage = $('#settings-error-message');
-    const retryButton = $('#settings-retry-btn');
-
-    if (errorTitle) {
-        errorTitle.textContent = title || 'We couldn\'t load your widget settings';
-    }
-
-    if (errorMessage) {
-        errorMessage.textContent = message;
-    }
-
-    if (retryButton) {
-        retryButton.hidden = !state.activeDomain;
-    }
-
+  function showError(message, title) {
+    $('#error-title').textContent = title || 'We couldn\'t load your widget settings';
+    $('#error-message').textContent = message;
+    $('#retry-btn').hidden = !state.activeDomain;
     AIOA.ui.setView('error_block');
-}
+  }
+
   /** Route answer -> result, or an error (err.pending: the website is still being set up) */
   function checkResult(result) {
     if (!result || typeof result !== 'object') {
@@ -68,42 +56,28 @@ function showError(message, title) {
   }
 
   /** Load state.activeDomain, registering it first when it is not registered yet */
-function loadSettings() {
+  function loadSettings() {
     if (!state.activeDomain) {
-        showError(
-            'No valid website domain was found. Open this page on your website domain or on localhost (not an IP address), or check the website domain your platform sends.',
-            'A valid domain is required'
-        );
-        return;
+      showError('No valid website domain was found. Open this page on your website domain or on localhost (not an IP address), or check the website domain your platform sends.',
+        'A valid domain is required');
+      return;
     }
 
-    AIOA.ui.setView('settings-load');
+    AIOA.ui.setView('load');
 
-    AIOA.api.route('fetchWidgetSettings', {
-        url: state.activeDomain
-    })
-        .then((result) => {
-            //console.log('Fetch widget settings response:', result);
-            return checkResult(result);
-        })
-        .then((result) => (
-            result.not_registered ? registerWebsite() : result
-        ))
-        .then(applyResult)
-        .catch((err) => {
-            console.error('AIOA loading error:', err);
-
-            if (err.pending) {
-                showError(err.message, 'Your widget is being set up');
-            } else {
-                showError(
-                    err instanceof TypeError
-                        ? 'Please check your connection and try again.'
-                        : (err.message || 'Please try again.')
-                );
-            }
-        });
-}
+    AIOA.api.route('fetchWidgetSettings', { url: state.activeDomain })
+      .then(checkResult)
+      .then((result) => (result.not_registered ? registerWebsite() : result))
+      .then(applyResult)
+      .catch((err) => {
+        console.error('Error:', err);
+        if (err.pending) {
+          showError(err.message, 'Your widget is being set up');
+        } else {
+          showError(err instanceof TypeError ? 'Please check your connection and try again.' : (err.message || 'Please try again.'));
+        }
+      });
+  }
 
   /* ---------- Registration (at most once) ---------- */
 
@@ -153,37 +127,20 @@ function loadSettings() {
 
   /** Show the saved settings, the plan (notice, tab order and locks) and the site line */
   function applyResult(result) {
-    // console.log('1. Applying widget settings:', result);
-
-    AIOA.storage.remove(REGISTERED_KEY + state.activeDomain);
+    AIOA.storage.remove(REGISTERED_KEY + state.activeDomain); // registered: nothing left to wait for
 
     state.customPosition = Number(result.is_widget_custom_position) === 1 ? 1 : 0;
     state.customSize = Number(result.is_widget_custom_size) === 1 ? 1 : 0;
 
     AIOA.form.fill(AIOA.form.settingsFrom(result));
-   // console.log('2. Form settings filled');
-
     AIOA.paid.fill(result);
-    //console.log('3. Paid settings filled');
-
-    AIOA.plan.render(result.is_free_widget);
-    //console.log('4. Plan rendered');
-
+    AIOA.plan.render(result.is_free_widget, result.plan_expired);
     AIOA.form.setDirty(false);
+    AIOA.ui.setView('settings_block');
+    // The Dashboard sign-in link is asked for only when the button is clicked (dashboard.js)
+  }
 
-    AIOA.ui.setView('settings-settings_block');
-    //console.log('5. Settings view displayed');
-
-    if (state.isPaid) {
-        AIOA.dashboard.load();
-    }
-}
-
-const retryButton = $('#settings-retry-btn');
-
-if (retryButton) {
-    retryButton.addEventListener('click', loadSettings);
-}
+  $('#retry-btn').addEventListener('click', loadSettings);
 
   /* ---------- Start ---------- */
 

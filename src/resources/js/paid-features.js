@@ -1,690 +1,238 @@
-
 /**
  * ---------------------------------------------------------------------------
  * paid-features.js - Paid Features tab
  * ---------------------------------------------------------------------------
+ * Fields (the "paid" partials) and the API parameters they become:
+ *   statement_link, report_problem_link   empty or a full http(s) link
+ *   widget_leave_page, is_sound_disabled  switches, 1 / 0
+ *   is_mobile_position                    switch: separate position on phones
+ *   is_widget_custom_position_mobile      "Set an exact position in pixels": 0 presets / 1 offsets
+ *   widget_position_mobile                preset, e.g. "bottom_right"
+ *   Exact position, every value a whole number of px, 0 - 500:
+ *     horizontal  To the left / To the right / Center
+ *                 widget_position_left_mobile, widget_position_right_mobile,
+ *                 widget_position_horizontal_center_offset_mobile
+ *     vertical    To the top / To the bottom
+ *                 widget_position_top_mobile, widget_position_bottom_mobile
+ *   Only the chosen direction of each axis is sent; the others are empty
+ *   (widget_position_vertical_center_offset_mobile is always empty).
  *
- * API fields:
- *   statement_link
- *   report_problem_link
- *   widget_leave_page
- *   is_sound_disabled
- *   is_mobile_position
- *   is_widget_custom_position_mobile
- *   widget_position_mobile
- *
- * Mobile exact position:
- *   widget_position_left_mobile
- *   widget_position_right_mobile
- *   widget_position_horizontal_center_offset_mobile
- *   widget_position_top_mobile
- *   widget_position_bottom_mobile
- *
- * AIOA.paid.fill(result)
- * AIOA.paid.validate()
- * AIOA.paid.collect()
+ *   AIOA.paid.fill(result)   saved values -> tab
+ *   AIOA.paid.validate()     check the tab before saving: marks every invalid field and
+ *                            returns the problems (see AIOA.form.collect)
+ *   AIOA.paid.collect()      read the tab as API parameters (after validate)
  */
-function getRadioValue(name) {
-    const input = document.querySelector(
-        `input[name="${name}"]:checked, input[name="settings[${name}]"]:checked`
-    );
-
-    return input ? input.value : '';
-}
 (function (AIOA, document) {
-    'use strict';
+  'use strict';
 
-    const {
-        $,
-        checkedValue,
-        checkRadio,
-        positionValue,
-        wholeNumber,
-        wholeNumberField,
-        requiredFields
-    } = AIOA.util;
+  const { $, $$, checkedValue, checkRadio, positionValue, firstSide, wholeNumber, wholeNumberField, requiredFields } = AIOA.util;
 
-    /* =========================================================================
-     * Configuration
-     * ======================================================================= */
+  const LINKS = ['statement_link', 'report_problem_link'];
+  const LINK_NAMES = { statement_link: 'Accessibility statement link', report_problem_link: 'Report a problem link' };
+  const SWITCHES = ['widget_leave_page', 'is_sound_disabled'];
+  const OFFSET_MAX = 500;
 
-    const LINKS = [
-        'settings-statement_link',
-        'settings-report_problem_link'
-    ];
+  const isSet = (value) => value !== null && value !== undefined && value !== '';
+  const isOn = (value) => Number(value) === 1;
+  const num = (value) => wholeNumber(value, 0);
 
-    const LINK_NAMES = {
-        'settings-statement_link': 'Accessibility statement link',
-        'settings-report_problem_link': 'Report a problem link'
-    };
+  // Exact mobile position: both values are required while it is in use
+  const mobileFields = requiredFields(
+    [$('#mobile_x_value'), $('#mobile_y_value')],
+    $('#mobile-pos-error'),
+    'Enter a horizontal and a vertical position from 0 to 500 px.'
+  );
+  const mobileExact = () => $('#is_mobile_position').checked && $('#custom-position-mobile-switcher').checked;
 
-    const SWITCHES = [
-        'settings-widget_leave_page',
-        'settings-is_sound_disabled'
-    ];
+  /* =========================================================================
+   * Links
+   * ======================================================================= */
 
-    const OFFSET_MAX = 500;
-
-    const isSet = (value) =>
-        value !== null && value !== undefined && value !== '';
-
-    const isOn = (value) => Number(value) === 1;
-
-    const num = (value) => wholeNumber(value, 0);
-
-    /* =========================================================================
-     * Mobile field references
-     * ======================================================================= */
-
-    const mobileX = $('#settings-mobile_x_value');
-    const mobileY = $('#settings-mobile_y_value');
-
-    const mobilePositionSwitch = $('#settings-is_mobile_position');
-    const customMobileSwitch = $('#settings-custom-position-mobile-switcher');
-
-    const mobileFields = requiredFields(
-        [mobileX, mobileY],
-        $('#settings-mobile-pos-error'),
-        'Enter a horizontal and a vertical position from 0 to 500 px.'
-    );
-
-    function mobileExact() {
-        return !!(
-            mobilePositionSwitch &&
-            customMobileSwitch &&
-            mobilePositionSwitch.checked &&
-            customMobileSwitch.checked
-        );
+  /** "www.example.com/page" -> "https://www.example.com/page" (links typed without a scheme) */
+  function withScheme(value) {
+    const text = String(value || '').trim();
+    if (text && !/^[a-z][a-z0-9+.-]*:/i.test(text) && /^[^\s/]+\.[^\s/]+/.test(text)) {
+      return 'https://' + text;
     }
-/**
- * Validate mobile X/Y fields while typing.
- * Add/remove is-invalid on the .aioa-affix wrapper.
- */
-function updateMobilePositionValidation() {
+    return text;
+  }
+
+  /** Empty, or an http(s) link to a real domain */
+  function isValidLink(value) {
+    if (!value) {
+      return true;
+    }
+    try {
+      const url = new URL(value);
+      return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname.includes('.');
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function setLinkError(name, message) {
+    const error = $('#' + name + '-error');
+    error.textContent = message || '';
+    error.hidden = !message;
+    $('#' + name).setAttribute('aria-invalid', message ? 'true' : 'false');
+    $('[data-for="' + name + '"]').classList.toggle('is-invalid', !!message);
+  }
+
+  /** Add the scheme if needed and show an error under an invalid link; true when valid */
+  function checkLink(name) {
+    const input = $('#' + name);
+    input.value = withScheme(input.value);
+    const valid = isValidLink(input.value);
+    setLinkError(name, valid ? '' : 'Enter a full link that starts with https://, for example ' + input.placeholder);
+    return valid;
+  }
+
+  /* =========================================================================
+   * Widget position for mobile
+   * ======================================================================= */
+
+  /** Switch on/off, preset grid <-> exact offsets */
+  function syncMobile() {
+    $('#mobile-position-body').hidden = !$('#is_mobile_position').checked;
+    const custom = $('#custom-position-mobile-switcher').checked;
+    $('#mobile-preset').hidden = custom;
+    $('#mobile-custom').hidden = !custom;
     if (!mobileExact()) {
-        clearMobilePositionError();
-        return;
+      mobileFields.reset();
     }
+  }
 
-    const isValidPosition = (input) => {
-        if (!input || input.value.trim() === '') {
-            return false;
-        }
-
-        const value = Number(input.value);
-
-        return (
-            Number.isInteger(value) &&
-            value >= 0 &&
-            value <= OFFSET_MAX
-        );
-    };
-
-    const invalidX = !isValidPosition(mobileX);
-    const invalidY = !isValidPosition(mobileY);
-    const hasError = invalidX || invalidY;
-
-    [
-        { input: mobileX, invalid: invalidX },
-        { input: mobileY, invalid: invalidY }
-    ].forEach(({ input, invalid }) => {
-        if (!input) return;
-
-        input.setAttribute('aria-invalid', String(invalid));
-
-        const wrapper = input.closest('.aioa-affix');
-
-        if (wrapper) {
-            wrapper.classList.toggle('is-invalid', invalid);
-        }
-    });
-
-    const error = $('#settings-mobile-pos-error');
-
-    if (error) {
-        error.hidden = !hasError;
-        error.style.display = hasError ? 'block' : 'none';
-        error.textContent = hasError
-            ? 'Enter a horizontal and a vertical position from 0 to 500 px.'
-            : '';
+  /** Move the icon in the "Mobile view" preview to the selected position */
+  function updateMobilePreview() {
+    const input = $('input[name="position_mobile"]:checked');
+    if (input) {
+      $('#mini-widget-mobile').style.setProperty('--gx', input.dataset.gx);
+      $('#mini-widget-mobile').style.setProperty('--gy', input.dataset.gy);
     }
-}
+  }
 
-/**
- * Clear mobile position validation errors.
- */
-function clearMobilePositionError() {
-    [mobileX, mobileY].forEach((input) => {
-        if (!input) return;
+  /** Set one axis of the exact offsets (a whole number, 0 - 500 px) */
+  function setAxis(axis, direction, value) {
+    $('#mobile_' + axis + '_dir').value = direction;
+    $('#mobile_' + axis + '_value').value = Math.min(Math.max(num(value), 0), OFFSET_MAX);
+  }
 
-        input.setAttribute('aria-invalid', 'false');
+  /** { direction, value } of one axis of the exact offsets */
+  function readAxis(axis) {
+    return { direction: $('#mobile_' + axis + '_dir').value, value: num($('#mobile_' + axis + '_value').value) };
+  }
 
-        const wrapper = input.closest('.aioa-affix');
+  /* =========================================================================
+   * Fill / collect
+   * ======================================================================= */
 
-        if (wrapper) {
-            wrapper.classList.remove('is-invalid');
-        }
-    });
-
-    const error = $('#settings-mobile-pos-error');
-
-    if (error) {
-        error.hidden = true;
-        error.style.display = 'none';
-        error.textContent = '';
-    }
-
+  function fill(result) {
+    const r = result || {};
     mobileFields.reset();
-}
-    /* =========================================================================
-     * Links
-     * ======================================================================= */
-
-    /**
-     * Add https:// when the user enters a domain without a scheme.
-     */
-    function withScheme(value) {
-        const text = String(value || '').trim();
-
-        if (
-            text &&
-            !/^[a-z][a-z0-9+.-]*:/i.test(text) &&
-            /^[^\s/]+\.[^\s/]+/.test(text)
-        ) {
-            return 'https://' + text;
-        }
-
-        return text;
-    }
-
-    /**
-     * Validate an empty value or a valid HTTP/HTTPS URL.
-     */
-    function isValidLink(value) {
-        if (!value) {
-            return true;
-        }
-
-        try {
-            const url = new URL(value);
-
-            return (
-                (url.protocol === 'https:' || url.protocol === 'http:') &&
-                url.hostname.includes('.')
-            );
-        } catch (e) {
-            return false;
-        }
-    }
-
-    /**
-     * Show or clear link validation messages.
-     */
-    function setLinkError(name, message) {
-        const error = $('#' + name + '-error');
-        const input = $('#' + name);
-
-        const fieldName = name.replace(/^settings-/, '');
-
-        const wrapper =
-            $('[data-for="' + name + '"]') ||
-            $('[data-for="' + fieldName + '"]');
-
-        if (error) {
-            error.textContent = message || '';
-            error.hidden = !message;
-        }
-
-        if (input) {
-            input.setAttribute(
-                'aria-invalid',
-                message ? 'true' : 'false'
-            );
-        }
-
-        if (wrapper) {
-            wrapper.classList.toggle('is-invalid', !!message);
-        }
-    }
-
-    /**
-     * Validate a link field.
-     */
-    function checkLink(name) {
-        const input = $('#' + name);
-
-        if (!input) {
-            console.warn('[AIOA] Link input not found:', name);
-            return true;
-        }
-
-        input.value = withScheme(input.value);
-
-        const valid = isValidLink(input.value);
-
-        setLinkError(
-            name,
-            valid
-                ? ''
-                : 'Enter a full link that starts with https://, for example ' +
-                  input.placeholder
-        );
-
-        return valid;
-    }
-
-    /* =========================================================================
-     * Mobile position
-     * ======================================================================= */
-
-    /**
-     * Show/hide mobile position controls.
-     */
-    function syncMobile() {
-        const mobileBody = $('#settings-mobile-position-body');
-        const mobilePreset = $('#settings-mobile-preset');
-        const mobileCustom = $('#settings-mobile-custom');
-
-        const enabled = !!(
-            mobilePositionSwitch &&
-            mobilePositionSwitch.checked
-        );
-
-        const custom = !!(
-            customMobileSwitch &&
-            customMobileSwitch.checked
-        );
-
-        if (mobileBody) {
-            mobileBody.hidden = !enabled;
-        }
-
-        if (mobilePreset) {
-            mobilePreset.hidden = custom;
-        }
-
-        if (mobileCustom) {
-            mobileCustom.hidden = !custom;
-        }
-
-        if (!mobileExact()) {
-    clearMobilePositionError();
-}
-    }
-
-    /**
-     * Update the mobile preview according to the selected position.
-     */
-/**
- * Update mobile widget preview according to selected position.
- */
-function updateMobilePreview() {
-    const input = document.querySelector(
-        'input[name="settings[position_mobile]"]:checked, ' +
-        'input[name="position_mobile"]:checked'
-    );
-
-    const preview = $('#settings-mini-widget-mobile');
-
-    if (!input || !preview) {
-        console.warn('[AIOA] Mobile preview position not found.', {
-            selectedInput: input,
-            preview: preview
-        });
-        return;
-    }
-
-    const gx = input.dataset.gx;
-    const gy = input.dataset.gy;
-
-    if (gx === undefined || gy === undefined) {
-        console.warn('[AIOA] Mobile position data-gx/data-gy missing.');
-        return;
-    }
-
-    preview.style.setProperty('--gx', gx);
-    preview.style.setProperty('--gy', gy);
-
-    //console.log('[AIOA] Mobile preview updated:', gx, gy);
-}
-
-    /**
-     * Set an exact mobile position axis.
-     */
-    function setAxis(axis, direction, value) {
-        const directionInput = $('#settings-mobile_' + axis + '_dir');
-        const valueInput = $('#settings-mobile_' + axis + '_value');
-
-        const safeValue = Math.min(
-            Math.max(num(value), 0),
-            OFFSET_MAX
-        );
-
-        if (directionInput) {
-            directionInput.value = direction;
-        }
-
-        if (valueInput) {
-            valueInput.value = safeValue;
-        }
-    }
-
-    /**
-     * Read one mobile position axis.
-     */
-    function readAxis(axis) {
-        const directionInput = $('#settings-mobile_' + axis + '_dir');
-        const valueInput = $('#settings-mobile_' + axis + '_value');
-
-        return {
-            direction: directionInput ? directionInput.value : '',
-            value: valueInput ? num(valueInput.value) : 0
-        };
-    }
-
-    /* =========================================================================
-     * Fill settings
-     * ======================================================================= */
-
-    function fill(result) {
-        const r = result || {};
-
-        mobileFields.reset();
-
-        /*
-         * Links
-         *
-         * HTML IDs:
-         * settings-statement_link
-         * settings-report_problem_link
-         *
-         * API keys:
-         * statement_link
-         * report_problem_link
-         */
-        LINKS.forEach((name) => {
-            const input = $('#' + name);
-            const fieldName = name.replace(/^settings-/, '');
-
-            if (input) {
-                input.value = r[fieldName] || '';
-            }
-
-            setLinkError(name, '');
-        });
-
-        /*
-         * Paid feature switches.
-         */
-        SWITCHES.forEach((id) => {
-            const input = $('#' + id);
-            const fieldName = id.replace(/^settings-/, '');
-
-            if (input) {
-                input.checked = isOn(r[fieldName]);
-            } else {
-                console.warn('[AIOA] Switch not found:', id);
-            }
-        });
-
-        /*
-         * Mobile switches.
-         */
-        if (mobilePositionSwitch) {
-            mobilePositionSwitch.checked = isOn(r.is_mobile_position);
-        }
-
-        if (customMobileSwitch) {
-            customMobileSwitch.checked = isOn(
-                r.is_widget_custom_position_mobile
-            );
-        }
-
-        /*
-         * Mobile preset position.
-         */
-       const mobileRadioName = document.querySelector(
-    'input[name="settings[position_mobile]"]'
-)
-    ? 'settings[position_mobile]'
-    : 'position_mobile';
-
-const mobilePosition = positionValue(r.widget_position_mobile) || 'bottom_right';
-
-document.querySelectorAll(
-    'input[name="settings[position_mobile]"], input[name="position_mobile"]'
-).forEach((radio) => {
-    radio.checked = radio.value === mobilePosition;
-});
-
-updateMobilePreview();
-
-
-
-        /*
-         * Horizontal position:
-         * Center first, then left or right.
-         */
-        if (isSet(r.widget_position_horizontal_center_offset_mobile)) {
-            setAxis(
-                'x',
-                'center',
-                r.widget_position_horizontal_center_offset_mobile
-            );
-        } else if (
-            num(r.widget_position_left_mobile) > 0 &&
-            !(num(r.widget_position_right_mobile) > 0)
-        ) {
-            setAxis(
-                'x',
-                'left',
-                r.widget_position_left_mobile
-            );
-        } else {
-            setAxis(
-                'x',
-                'right',
-                r.widget_position_right_mobile
-            );
-        }
-
-        /*
-         * Vertical position:
-         * Bottom or top.
-         */
-        if (
-            num(r.widget_position_top_mobile) > 0 &&
-            !(num(r.widget_position_bottom_mobile) > 0)
-        ) {
-            setAxis(
-                'y',
-                'top',
-                r.widget_position_top_mobile
-            );
-        } else {
-            setAxis(
-                'y',
-                'bottom',
-                r.widget_position_bottom_mobile
-            );
-        }
-
-        syncMobile();
-    }
-
-    /* =========================================================================
-     * Validation
-     * ======================================================================= */
-
-    function validate() {
-        const problems = [];
-
-        /*
-         * Validate exact mobile position.
-         */
-      const emptyOffset = mobileExact()
-    ? mobileFields.check()
-    : null;
-
-      if (mobileExact()) {
-          updateMobilePositionValidation();
-      }
-
-        if (emptyOffset) {
-            problems.push({
-                field: emptyOffset,
-                tab: 'paid',
-                name: 'Widget position for mobile (Paid Features)',
-                title: 'Mobile position missing',
-                text: 'Enter the exact mobile position (0 - 500 px) on the Paid Features tab.'
-            });
-        }
-
-        /*
-         * Validate accessibility links.
-         */
-        LINKS.forEach((name) => {
-            if (!checkLink(name)) {
-                problems.push({
-                    field: $('#' + name),
-                    tab: 'paid',
-                    name: LINK_NAMES[name] + ' (Paid Features)',
-                    title: 'Invalid link',
-                    text: 'Check the links on the Paid Features tab.'
-                });
-            }
-        });
-
-        return problems;
-    }
-
-    /* =========================================================================
-     * Collect settings
-     * ======================================================================= */
-
-    function collect() {
-        const x = readAxis('x');
-        const y = readAxis('y');
-
-        const offset = (axis, direction) => {
-            return axis.direction === direction
-                ? axis.value
-                : '';
-        };
-
-        const getChecked = (id) => {
-            const input = $('#' + id);
-            return input && input.checked ? 1 : 0;
-        };
-
-        const statementLink = $('#settings-statement_link');
-        const reportProblemLink = $('#settings-report_problem_link');
-
-        return {
-            statement_link: statementLink
-                ? statementLink.value
-                : '',
-
-            report_problem_link: reportProblemLink
-                ? reportProblemLink.value
-                : '',
-
-            widget_leave_page: getChecked('settings-widget_leave_page'),
-
-            is_sound_disabled: getChecked('settings-is_sound_disabled'),
-
-            is_mobile_position: getChecked('settings-is_mobile_position'),
-
-            is_widget_custom_position_mobile: getChecked(
-                'settings-custom-position-mobile-switcher'
-            ),
-
-           widget_position_mobile: getRadioValue('position_mobile'),
-
-            widget_position_right_mobile: offset(x, 'right'),
-
-            widget_position_left_mobile: offset(x, 'left'),
-
-            widget_position_horizontal_center_offset_mobile: offset(
-                x,
-                'center'
-            ),
-
-            widget_position_bottom_mobile: offset(y, 'bottom'),
-
-            widget_position_top_mobile: offset(y, 'top'),
-
-            widget_position_vertical_center_offset_mobile: ''
-        };
-    }
-
-    /* =========================================================================
-     * Event listeners
-     * Bind once, outside fill().
-     * ======================================================================= */
 
     LINKS.forEach((name) => {
-        const input = $('#' + name);
-
-        if (!input) {
-            console.warn('[AIOA] Paid Features link field not found:', name);
-            return;
-        }
-
-        input.addEventListener('blur', () => {
-            checkLink(name);
-        });
-
-        input.addEventListener('input', () => {
-            setLinkError(name, '');
-        });
+      $('#' + name).value = r[name] || '';
+      setLinkError(name, '');
+    });
+    SWITCHES.forEach((name) => {
+      $('#' + name).checked = isOn(r[name]);
     });
 
-    if (mobilePositionSwitch) {
-        mobilePositionSwitch.addEventListener('change', syncMobile);
+    $('#is_mobile_position').checked = isOn(r.is_mobile_position);
+    $('#custom-position-mobile-switcher').checked = isOn(r.is_widget_custom_position_mobile);
+    checkRadio('position_mobile', 'bottom_right');
+    checkRadio('position_mobile', positionValue(r.widget_position_mobile));
+    updateMobilePreview();
+
+    // Horizontal: center offset first, then the saved side, also when it was saved as 0
+    // (AIOA.util.firstSide: right wins over left, as on desktop)
+    if (isSet(r.widget_position_horizontal_center_offset_mobile)) {
+      setAxis('x', 'center', r.widget_position_horizontal_center_offset_mobile);
+    } else if (firstSide(r.widget_position_right_mobile, r.widget_position_left_mobile)) {
+      setAxis('x', 'right', r.widget_position_right_mobile);
+    } else {
+      setAxis('x', 'left', r.widget_position_left_mobile);
     }
 
-    if (customMobileSwitch) {
-        customMobileSwitch.addEventListener('change', syncMobile);
+    // Vertical: the saved side, also when it was saved as 0 (bottom wins over top, as on desktop)
+    if (firstSide(r.widget_position_bottom_mobile, r.widget_position_top_mobile)) {
+      setAxis('y', 'bottom', r.widget_position_bottom_mobile);
+    } else {
+      setAxis('y', 'top', r.widget_position_top_mobile);
     }
 
-    /*
-     * Update preview when a mobile position is selected.
-     */
-    // document
-    //     .querySelectorAll('input[name="position_mobile"]')
-    //     .forEach((radio) => {
-    //         radio.addEventListener('change', updateMobilePreview);
-    //     });
-    document.querySelectorAll(
-        'input[name="settings[position_mobile]"], input[name="position_mobile"]'
-    ).forEach((radio) => {
-        radio.addEventListener('change', updateMobilePreview);
-    });
-    /*
-     * Restrict mobile offsets to whole numbers from 0 to 500.
-     */
-    [
-        ['x', mobileX],
-        ['y', mobileY]
-    ].forEach(([axis, input]) => {
-        if (!input) return;
+    syncMobile();
+  }
 
-        wholeNumberField(input, OFFSET_MAX);
+  /**
+   * Check the tab before saving. Every invalid field is marked at the same time; returns the
+   * problems in page order, in the same shape as AIOA.form's.
+   */
+  function validate() {
+    const problems = [];
 
-        input.addEventListener('input', updateMobilePositionValidation);
-        input.addEventListener('change', updateMobilePositionValidation);
-        input.addEventListener('blur', updateMobilePositionValidation);
+    // Exact mobile position: an empty field is never saved as 0
+    const emptyOffset = mobileExact() ? mobileFields.check() : null;
+    if (emptyOffset) {
+      problems.push({ field: emptyOffset, tab: 'paid', name: 'Widget position for mobile (Paid Features)',
+        title: 'Mobile position missing', text: 'Enter the exact mobile position (0 - 500 px) on the Paid Features tab.' });
+    }
+
+    LINKS.forEach((name) => {
+      if (!checkLink(name)) {
+        problems.push({ field: $('#' + name), tab: 'paid', name: LINK_NAMES[name] + ' (Paid Features)',
+          title: 'Invalid link', text: 'Check the links on the Paid Features tab.' });
+      }
     });
 
-    /* =========================================================================
-     * Public API
-     * ======================================================================= */
+    return problems;
+  }
 
-    AIOA.paid = {
-        fill: fill,
-        validate: validate,
-        collect: collect
+  function collect() {
+    const x = readAxis('x');
+    const y = readAxis('y');
+    const offset = (axis, direction) => (axis.direction === direction ? axis.value : '');
+
+    return {
+      statement_link: $('#statement_link').value,
+      report_problem_link: $('#report_problem_link').value,
+      widget_leave_page: $('#widget_leave_page').checked ? 1 : 0,
+      is_sound_disabled: $('#is_sound_disabled').checked ? 1 : 0,
+      is_mobile_position: $('#is_mobile_position').checked ? 1 : 0,
+      is_widget_custom_position_mobile: $('#custom-position-mobile-switcher').checked ? 1 : 0,
+      widget_position_mobile: checkedValue('position_mobile'),
+      widget_position_right_mobile: offset(x, 'right'),
+      widget_position_left_mobile: offset(x, 'left'),
+      widget_position_horizontal_center_offset_mobile: offset(x, 'center'),
+      widget_position_bottom_mobile: offset(y, 'bottom'),
+      widget_position_top_mobile: offset(y, 'top'),
+      widget_position_vertical_center_offset_mobile: '' // no vertical center option: always cleared
     };
+  }
 
+  /* =========================================================================
+   * Event listeners
+   * ======================================================================= */
+
+  LINKS.forEach((name) => {
+    $('#' + name).addEventListener('blur', () => checkLink(name));
+    $('#' + name).addEventListener('input', () => setLinkError(name, ''));
+  });
+
+  $('#is_mobile_position').addEventListener('change', syncMobile);
+  $('#custom-position-mobile-switcher').addEventListener('change', syncMobile);
+  $$('input[name="position_mobile"]').forEach((radio) => {
+    radio.addEventListener('change', updateMobilePreview);
+  });
+
+  // Whole pixels only, kept within 0 - 500 px while typing
+  ['x', 'y'].forEach((axis) => {
+    wholeNumberField($('#mobile_' + axis + '_value'), OFFSET_MAX);
+  });
+
+  AIOA.paid = {
+    fill: fill,
+    validate: validate,
+    collect: collect
+  };
 })(window.AIOA, document);

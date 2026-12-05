@@ -3,7 +3,7 @@
  * Paid plan notice with the "Dashboard" button.
  * Shown instead of the upgrade notice when is_free_widget = 0. The button
  * opens the dashboard with the sign-in link (manage_domain from check-website)
- * that assets/js/dashboard.js loads as soon as the plan is known to be paid.
+ * that assets/js/dashboard.js asks for only when the button is clicked.
  */
 ?>
 <section id="paid_plan_block" class="aioa-notice" aria-labelledby="paid-title" hidden>

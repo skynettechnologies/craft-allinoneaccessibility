@@ -47,7 +47,7 @@
     });
 
     // Nothing to save on the score tab, nor on the locked Paid Features tab (free plan)
-    $('#settings-save-area').hidden = !(current === 'appearance' || (current === 'paid' && paidPlan));
+    $('#save-area').hidden = !(current === 'appearance' || (current === 'paid' && paidPlan));
 
     document.dispatchEvent(new CustomEvent('aioa:tab-change', { detail: { tab: current } }));
     return tab;

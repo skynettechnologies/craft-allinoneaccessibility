@@ -47,6 +47,8 @@
   font-size: 12.5px; font-weight: 600; background: rgba(255, 255, 255, .14); color: #f0e8ff;
 }
 .aioa-upgrade-tag i { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; }
+/* "Paid plan expired" (assets/js/plan.js): amber dot */
+.aioa-upgrade-tag.is-expired i { background: #fbbf24; }
 
 /* 190+ languages / 12 profiles */
 .aioa-upgrade-points { display: flex; flex-wrap: wrap; gap: 5px 20px; margin: 12px 0 0; padding: 0; list-style: none; font-weight: 600; }
@@ -63,6 +65,8 @@
   border-radius: var(--radius-sm); background: #fff; color: #420083; font-weight: 700; text-decoration: none; white-space: nowrap;
 }
 .aioa-btn-white:hover { background: #f3eefa; }
+button.aioa-btn-white { border: 0; cursor: pointer; }
+button.aioa-btn-white[disabled] { opacity: .8; cursor: progress; }
 .aioa-btn-white svg { width: 17px; height: 17px; }
 
 .aioa-upgrade-note { margin-top: 16px; padding-top: 13px; border-top: 1px solid rgba(255, 255, 255, .16); font-size: 13.5px; color: #d3c1f3; }
@@ -74,4 +78,4 @@
 .aioa-site { display: flex; align-items: flex-start; gap: 9px; margin: 14px 2px 0; color: var(--muted); }
 .aioa-site strong { color: var(--text); font-weight: 600; word-break: break-all; }
 .aioa-site-dot { width: 9px; height: 9px; flex-shrink: 0; margin-top: 7px; border-radius: 50%; background: var(--success); }
-#settings-site-text { min-width: 0; }
+#settings-site-text { min-width: 0; } /* Craft CMS: ids are namespaced with "settings-" */

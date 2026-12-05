@@ -15,7 +15,6 @@
   <!-- Preset grid <-> exact offsets -->
   <label class="aioa-check">
     <input type="checkbox" id="custom-position-switcher" aria-controls="custom-position-controls position_html" />
-    
     Set an exact position in pixels
   </label>
 

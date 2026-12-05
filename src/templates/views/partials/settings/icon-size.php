@@ -3,7 +3,8 @@
  * Settings > Icon size for desktop
  * Preset sizes (AIOA_ICON_SIZES in app/config.php) or an exact size in pixels
  * when "Set an exact size" is checked. Each preview is drawn at its own size
- * (--d), from Big down to Extra small, and uses the selected icon type.
+ * (--d): the widget's own sizes, Big 75, Medium 65, Default 55, Small 45 and
+ * Extra small 35 px, shown under each name. It uses the selected icon type.
  */
 ?>
 <section class="aioa-card" aria-labelledby="icon-size-title">
@@ -22,16 +23,10 @@
     <div class="aioa-size-row">
       <?php foreach (AIOA_ICON_SIZES as $size) : ?>
         <div class="aioa-icon-option">
-          <input type="radio" class="aioa-radio" id="edit-size-<?php echo e(aioa_slug($size[0])); ?>" name="aioa_icon_size" value="<?php echo e($size[0]); ?>" <?php echo $size[0] === 'aioa-medium-icon' ? 'checked' : ''; ?> />
+          <input type="radio" class="aioa-radio" id="edit-size-<?php echo e(aioa_slug($size[0])); ?>" name="aioa_icon_size" value="<?php echo e($size[0]); ?>" data-px="<?php echo (int) $size[2]; ?>" <?php echo $size[0] === 'aioa-medium-icon' ? 'checked' : ''; ?> />
           <label for="edit-size-<?php echo e(aioa_slug($size[0])); ?>" class="aioa-icon-label">
-            <span class="aioa-icon" style="--d:<?php echo (int) $size[2]; ?>px"><img
-    src="<?php echo e($iconBase); ?>aioa-icon-type-1.svg"
-    class="iconimg"
-    alt=""
-/></span>
-
- <!-- <span class="aioa-icon" style="--d:<?php echo (int) $size[2]; ?>px"><img  src="<?php echo e($iconBase); ?>aioa-icon-type-1.svg" class="iconimg" alt="" /></span> -->
-            <span class="aioa-icon-caption"><?php echo e($size[1]); ?></span>
+            <span class="aioa-icon" style="--d:<?php echo (int) $size[2]; ?>px"><img src="<?php echo e($iconBase); ?>aioa-icon-type-1.svg" class="iconimg" alt="" /></span>
+            <span class="aioa-icon-caption"><?php echo e($size[1]); ?> <small><?php echo (int) $size[2]; ?>px</small></span>
           </label>
         </div>
       <?php endforeach; ?>
@@ -39,9 +34,6 @@
   </fieldset>
 
   <!-- Exact size (24 - 150 px) -->
-
-
-   <!-- Exact size (24 - 150 px) -->
   <div class="aioa-subpanel custom-size-controls" id="custom-size-controls" hidden>
     <label class="aioa-label" for="widget_icon_size_custom">Exact icon size</label>
     <div class="aioa-affix aioa-size-input" data-for="widget_icon_size_custom">
@@ -49,9 +41,6 @@
       <span class="aioa-affix-text" aria-hidden="true">px</span>
     </div>
     <p class="aioa-hint" id="size-range-hint">24 - 150px are permitted values</p>
-    <!-- <p class="aioa-error" id="size-error" hidden></p> -->
-    <p class="aioa-error" id="size-error" hidden>
-    Enter an exact icon size from 24 to 150 px.
-</p>
+    <p class="aioa-error" id="size-error" hidden></p>
   </div>
 </section>

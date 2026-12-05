@@ -34,7 +34,7 @@
 .aioa-live-icon img { width: 28px; height: 28px; object-fit: contain; }
 .aioa-live-text { font-size: 11.5px; font-weight: 600; line-height: 1.2; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 
-.aioa-color-row { display: flex;margin-top: 18px;; align-items: center; gap: 10px; }
+.aioa-color-row { display: flex; align-items: center; gap: 10px;margin-top: 16px; }
 .aioa-swatch {
   width: var(--control-h); height: var(--control-h); flex-shrink: 0; padding: 3px; cursor: pointer;
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface);
@@ -138,13 +138,15 @@
 /* Icon size: each circle at its own diameter (--d, set in the icon-size partial), bottoms aligned */
 .aioa-size-row { --scale: 1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 22px; }
 .aioa-size-row .aioa-icon { width: calc(var(--d) * var(--scale)); }
+.aioa-size-row .aioa-icon-caption { text-align: center; line-height: 1.35; }
+.aioa-icon-caption small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
 
 /* ---------- Save bar ---------- */
 
 .aioa-savebar {
   position: sticky; bottom: 14px; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 14px;
   padding: 12px 14px 12px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, .08);margin-top: 18px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .08); margin-top: 18px; /* Craft CMS: margin-top */
 }
 .aioa-save-state { display: flex; align-items: center; gap: 9px; font-weight: 500; color: var(--muted); }
 .aioa-save-state i { width: 9px; height: 9px; flex-shrink: 0; border-radius: 50%; background: var(--success); }

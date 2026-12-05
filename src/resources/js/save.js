@@ -1,98 +1,35 @@
-
 /**
- * save.js - Save Changes
+ * ---------------------------------------------------------------------------
+ * save.js - "Save Changes"
+ * ---------------------------------------------------------------------------
+ * Sends the settings straight to the Skynet API (widget-setting-update-platform).
+ * The website is always registered by the time the settings are shown (app.js).
  */
 (function (AIOA) {
-    'use strict';
+  'use strict';
 
-    const { $ } = AIOA.util;
+  const { $ } = AIOA.util;
 
-    function save(event) {
-     //   console.log('AIOA Form:', AIOA.form);
-
-        if (!AIOA.form || typeof AIOA.form.collect !== 'function') {
-           // console.error('AIOA: Form collect function is not initialized.');
-            return;
-        }
-
-        
-        const params = AIOA.form.collect();
-
-        //console.log('AIOA Collected Settings:', params);
-        // Prevent Craft's normal form submission and page reload.
-        if (event) {
-            event.preventDefault();
-        }
-
-        //const params = AIOA.form.collect();
-
-       if (params === null) {
-            //console.warn('AIOA: Settings validation failed. Please check the highlighted fields.');
-            return;
-        }
-
-        if (typeof params !== 'object' || Object.keys(params).length === 0) {
-           // console.error('AIOA: Settings data is empty or invalid.');
-            return;
-        }
-
-        // Include the active website domain.
-        params.url = AIOA.state.activeDomain;
-
-        const button = $('#settings-submit');
-
-        if (!button) {
-           // console.error('AIOA: Save button #settings-submit not found.');
-            return;
-        }
-
-        //console.log('AIOA Save Payload:', JSON.stringify(params, null, 2));
-
-        AIOA.ui.setBusy(button, true, 'Saving…');
-
-        AIOA.api.post(AIOA.config.apiUpdateUrl, params)
-            .then((response) => {
-                //console.log('AIOA Save API Response:', response);
-
-                if (!response || !response.Data || !response.msg) {
-                    throw new Error(
-                        response?.message ||
-                        response?.error ||
-                        'Invalid save response from API.'
-                    );
-                }
-
-                AIOA.form.setDirty(false);
-
-                AIOA.ui.toast(
-                    'success',
-                    'Settings saved successfully!',
-                    response.msg
-                );
-
-                // Log the values actually returned by the API.
-                //console.log('AIOA Saved Settings:', response.Data);
-            })
-            .catch((err) => {
-               // console.error('AIOA Save Error:', err);
-
-                AIOA.ui.toast(
-                    'error',
-                    'Something went wrong.',
-                    err.message || 'Your settings were not saved.'
-                );
-            })
-            .finally(() => {
-                AIOA.ui.setBusy(button, false);
-            });
+  function save() {
+    const params = AIOA.form.collect();
+    if (!params) {
+      return; // invalid form, the problem is already shown
     }
 
-    const submitButton = $('#settings-submit');
+    const button = $('#submit');
+    AIOA.ui.setBusy(button, true, 'Saving…');
 
-    if (submitButton) {
-        submitButton.addEventListener('click', save);
-    } else {
-       // console.warn('AIOA: #settings-submit button not found.');
-    }
+    AIOA.api.post(AIOA.config.apiUpdateUrl, params)
+      .then(() => {
+        AIOA.form.setDirty(false);
+        AIOA.ui.toast('success', 'Settings saved successfully!', 'It may take a few seconds for changes to appear on your website.');
+      })
+      .catch((err) => {
+        console.error('AJAX error:', err);
+        AIOA.ui.toast('error', 'Something went wrong.', 'Your settings were not saved. Please try again.');
+      })
+      .finally(() => AIOA.ui.setBusy(button, false));
+  }
 
+  $('#submit').addEventListener('click', save);
 })(window.AIOA);
