@@ -13,7 +13,7 @@
 
   const { $ } = AIOA.util;
   const state = AIOA.state;
-  const card = $('#settings-score-card');
+  const card = $('#score-card');
   const VIEWS = ['score-loading', 'score-error', 'score-empty', 'score-card'];
   const LEVELS = ['compliant', 'semi', 'not'];
 
@@ -22,7 +22,7 @@
 
   function show(id) {
     VIEWS.forEach((view) => {
-      $('#settings-' + view).hidden = view !== id;
+      $('#' + view).hidden = view !== id;
     });
   }
 
@@ -43,12 +43,8 @@
 
   /** Fill the score card from the fetchScanDetails summary */
   function render(summary) {
-       if (!card) {
-        console.warn('AIOA: #score-card element not found.');
-        return;
-    }
-
-    const score = Math.max(0, Math.min(100, Math.round(Number(summary.score) || 0)));
+    // Up to 99, never 100 (the server's summary is capped the same way)
+    const score = Math.max(0, Math.min(99, Math.round(Number(summary.score) || 0)));
     const violations = summary.violations || {};
     const altText = summary.alt_text || {};
     const pages = summary.pages || {};
@@ -107,18 +103,15 @@
       })
       .catch((err) => {
         loaded = false; // try again the next time the tab opens
-        $('#settings-score-error-text').textContent = err instanceof TypeError ?
+        $('#score-error-text').textContent = err instanceof TypeError ?
           'Please check your connection and try again.' :
           (err.message || 'Please try again.');
         show('score-error');
       });
   }
 
- const retryButton = $('#settings-score-retry');
+  $('#score-retry').addEventListener('click', () => load(true));
 
-if (retryButton) {
-    retryButton.addEventListener('click', () => load(true));
-}
   document.addEventListener('aioa:tab-change', (e) => {
     if (e.detail.tab === 'score') {
       load();
@@ -128,8 +121,8 @@ if (retryButton) {
   // Free plan: sample card under the overlay; paid plan: the real results
   document.addEventListener('aioa:lock-change', (e) => {
     locked = e.detail.locked;
-    $('#settings-score-sample').hidden = !locked;
-    $('#settings-score-live').hidden = locked;
+    $('#score-sample').hidden = !locked;
+    $('#score-live').hidden = locked;
     if (!locked && AIOA.tabs.current() === 'score') {
       load();
     }

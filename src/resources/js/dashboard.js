@@ -1,73 +1,47 @@
 /**
  * ---------------------------------------------------------------------------
- * dashboard.js - paid plan "Dashboard" button
+ * dashboard.js - "Dashboard" (paid plan) and "Renew Plan" (expired paid plan) buttons
  * ---------------------------------------------------------------------------
- * The dashboard sign-in link ("manage_domain" from check-website, through
- * the server route, action getDashboardLink) is loaded once, as soon as the plan is
- * known to be paid (AIOA.dashboard.load, called by app.js). A click never
- * calls the API, so the dashboard opens at once:
- *   link loaded          -> opens it in a new tab
- *   link still loading   -> opens the tab at once, points it at the link when it arrives
- *   link failed to load  -> error message (reload the page to try again)
- *
- *   AIOA.dashboard.load()   load the link (once per page load)
+ * The dashboard sign-in link ("manage_domain" from check-website) is asked for only
+ * when the button is clicked, never when the page loads. A new tab is opened inside
+ * the click, so popup blockers allow it:
+ *   server versions  (AIOA.config.dashboardUrl set) the tab opens
+ *                    route?action=openDashboard&url=<domain>; the server asks check-website
+ *                    and redirects the tab (302) to the link, or shows an error page there.
+ *                    The link never reaches this page's JavaScript.
+ *   HTML version     (no server, dashboardUrl empty) the tab shows "Opening…" while
+ *                    route.js asks check-website (getDashboardLink), then goes to the link.
+ * When the browser blocks the new tab anyway, a toast offers a link to open it.
  */
 (function (AIOA, window) {
   'use strict';
 
   const { $$ } = AIOA.util;
 
-  let request = null; // the one getDashboardLink request of this page load
-  let link = '';      // the sign-in link once it has loaded
-  let failure = null; // why it could not be loaded
-
-  /** Load the dashboard link (paid plans, once per page load) */
-  function load() {
-    if (request) {
-      return;
-    }
-    request = AIOA.api.route('getDashboardLink', { url: AIOA.state.activeDomain })
-      .then((result) => {
-        const value = result && result.link;
-        // Only ever open an https link
-        if (!value || !/^https:\/\//i.test(value)) {
-          throw new Error((result && result.error) || 'Unable to load the dashboard link.');
-        }
-        link = value;
-        return value;
-      });
-    request.catch((err) => {
-      failure = err;
-    });
-  }
-
-  /** Point a tab at the link; when the browser blocked the tab, offer the link in a toast */
+  /** Point a tab at a URL; when the browser blocked the tab, offer the URL in a toast */
   function openIn(win, url) {
     if (win && !win.closed) {
       win.opener = null;
       win.location.href = url;
     } else {
-      AIOA.ui.toast('success', 'Your dashboard link is ready', 'Your browser blocked the new tab.', { href: url, label: 'Open dashboard' });
+      AIOA.ui.toast('success', 'Your dashboard is ready to open', 'Your browser blocked the new tab.', { href: url, label: 'Open dashboard' });
     }
   }
 
   function showError(err) {
     const reason = err instanceof TypeError ? 'Please check your connection.' : (err && err.message) || '';
-    AIOA.ui.toast('error', 'Could not open the dashboard', (reason ? reason + ' ' : '') + 'Reload the page to try again.');
+    AIOA.ui.toast('error', 'Could not open the dashboard', (reason ? reason + ' ' : '') + 'Please try again.');
   }
 
-  function openDashboard(button) {
-    if (link) {
-      openIn(window.open('', '_blank'), link);
-      return;
-    }
-    if (failure || !request) {
-      showError(failure);
-      return;
-    }
+  /** Server versions: the route URL that redirects to the sign-in link of the website shown */
+  function redirectUrl() {
+    const base = AIOA.config.dashboardUrl;
+    const url = base + (base.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(AIOA.state.activeDomain);
+    return new URL(url, window.location.href).href;
+  }
 
-    // Still loading: open the tab now (inside the click, so popup blockers allow it)
-    // and point it at the link when the request that is already running finishes
+  /** HTML version: ask for the link now and point the tab (opened in the click) at it */
+  function openWithLink(button) {
     const win = window.open('', '_blank');
     if (win) {
       try {
@@ -78,8 +52,15 @@
     }
     AIOA.ui.setBusy(button, true, 'Opening…');
 
-    request
-      .then((url) => openIn(win, url))
+    AIOA.api.route('getDashboardLink', { url: AIOA.state.activeDomain })
+      .then((result) => {
+        const link = result && result.link;
+        // Only ever open an https link
+        if (!link || !/^https:\/\//i.test(link)) {
+          throw new Error((result && result.error) || 'Unable to load the dashboard link.');
+        }
+        openIn(win, link);
+      })
       .catch((err) => {
         if (win && !win.closed) {
           win.close();
@@ -89,9 +70,15 @@
       .finally(() => AIOA.ui.setBusy(button, false));
   }
 
+  function openDashboard(button) {
+    if (AIOA.config.dashboardUrl) {
+      openIn(window.open('', '_blank'), redirectUrl());
+    } else {
+      openWithLink(button);
+    }
+  }
+
   $$('[data-aioa-dashboard]').forEach((button) => {
     button.addEventListener('click', () => openDashboard(button));
   });
-
-  AIOA.dashboard = { load: load };
 })(window.AIOA, window);

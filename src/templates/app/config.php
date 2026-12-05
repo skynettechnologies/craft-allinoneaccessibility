@@ -17,16 +17,11 @@ define('AIOA_ROOT', dirname(__DIR__));
 const AIOA_API_BASE = 'https://ada.skynettechnologies.us/api/';
 
 // Platform sent to the API when a free widget is registered.
-
 const AIOA_PLATFORM = 'Craft CMS';
 
 // User-Agent for the server's API calls: the API firewall rejects requests
 // without one (HTTP 406). No platform name in it.
 const AIOA_USER_AGENT = 'AIOA-Settings/1.0';
-
-// Settings endpoint the widget itself reads. Unlike widget-settings above, it returns
-// the widget position for mobile, so a paid plan's mobile fields are read from here.
-const AIOA_WIDGET_SETTINGS_API = 'https://freeada.skynettechnologies.com/api/widget-settings';
 
 // Plan details of a website (paid plans). Its "manage_domain" is the dashboard sign-in
 // link opened by the "Dashboard" button. POST "domain" (plain, not base64).
@@ -60,10 +55,10 @@ const AIOA_SCORE_LEVELS = [
 
 /* ---------- Widget options ---------- */
 
-// Folder that holds the widget icons (aioa-icon-type-1.svg ... aioa-icon-type-29.svg),
-// relative to index.php. The files are bundled in assets/images/icons.
+// Folder that holds the widget icons (aioa-icon-type-1.svg ... aioa-icon-type-29.svg).
+// Craft CMS: not used. The icons are published with the asset bundle (src/resources/images/icons)
+// and views/layout.php sets $iconBase to their published URL for the partials and the JavaScript.
 // const AIOA_ICON_BASE = 'assets/images/icons/';
-
 
 // Number of icon types offered in the "Icon type" section
 const AIOA_ICON_TYPE_COUNT = 29;
@@ -89,14 +84,15 @@ const AIOA_POSITIONS = [
     ['bottom_right', 'Bottom right', 1, 1],
 ];
 
-// Icon sizes for desktop: [value sent to the API, label, preview circle diameter in px]
-// The preview circles shrink from Big to Extra small, like the real icon.
+// Icon sizes for desktop: [value sent to the API, label, size in px]
+// The sizes are the widget's own (Big 75 … Extra small 35 px). The page shows them under each
+// preset, draws each preview at that size and starts an exact size from it.
 const AIOA_ICON_SIZES = [
-    ['aioa-big-icon', 'Big', 84],
-    ['aioa-medium-icon', 'Medium', 74],
-    ['aioa-default-icon', 'Default', 64],
-    ['aioa-small-icon', 'Small', 54],
-    ['aioa-extra-small-icon', 'Extra small', 44],
+    ['aioa-big-icon', 'Big', 75],
+    ['aioa-medium-icon', 'Medium', 65],
+    ['aioa-default-icon', 'Default', 55],
+    ['aioa-small-icon', 'Small', 45],
+    ['aioa-extra-small-icon', 'Extra small', 35],
 ];
 
 // Quick color presets shown under the color picker: hex => name

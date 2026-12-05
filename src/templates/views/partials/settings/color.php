@@ -13,11 +13,7 @@
     </div>
     <!-- Live preview: the widget button in the chosen color and icon type -->
     <div class="aioa-live" aria-hidden="true">
-      <span class="aioa-live-icon"><img
-    class="iconimg"
-    src="<?php echo e($iconBase); ?>aioa-icon-type-1.svg"
-    alt=""
-/></span>
+      <span class="aioa-live-icon"><img class="iconimg" src="<?php echo e($iconBase); ?>aioa-icon-type-1.svg" alt="" /></span>
       <span class="aioa-live-text">Live<br>preview</span>
     </div>
   </div>

@@ -19,25 +19,16 @@
   };
 
   // Only one of these is visible at a time (the "status" partial and the layout)
-const VIEWS = [
-    'settings-load',
-    'settings-error_block',
-    'settings-settings_block'
-];
+  const VIEWS = ['load', 'error_block', 'settings_block'];
 
   AIOA.ui = {
     /** Show one view: "load", "error_block" or "settings_block" */
-setView(id) {
-    VIEWS.forEach((view) => {
-        const element = document.getElementById(view);
+    setView(id) {
+      VIEWS.forEach((view) => {
+        $('#' + view).hidden = view !== id; // Craft CMS: namespaced id, see AIOA.util.$
+      });
+    },
 
-        if (element) {
-            element.hidden = view !== id;
-        } else {
-            console.warn('AIOA: View element not found:', view);
-        }
-    });
-},
     /** Swap a button's content for a spinner + label while busy, and restore it afterwards */
     setBusy(button, busy, label) {
       if (busy) {
@@ -90,14 +81,7 @@ setView(id) {
         setTimeout(() => el.remove(), 200);
       };
       el.querySelector('.aioa-toast-close').addEventListener('click', close);
-      const toastContainer = $('#settings-toasts');
-
-      if (toastContainer) {
-          toastContainer.appendChild(el);
-      } else {
-          console.warn('AIOA: Toast container not found.');
-          return;
-      }
+      $('#toasts').appendChild(el);
 
       // Links stay longer so there is time to click them
       setTimeout(close, action ? 15000 : (type === 'error' ? 8000 : 5000));

@@ -16,13 +16,7 @@
         <div class="aioa-icon-option">
           <input type="radio" class="aioa-radio" id="edit-type-<?php echo $i; ?>" name="aioa_icon_type" value="aioa-icon-type-<?php echo $i; ?>" <?php echo $i === 1 ? 'checked' : ''; ?> />
           <label for="edit-type-<?php echo $i; ?>" class="aioa-icon-label">
-            <span class="aioa-icon"><img
-    src="<?php echo e($iconBase); ?>aioa-icon-type-<?php echo $i; ?>.svg"
-    alt=""
-    width="32"
-    height="32"
-    loading="lazy"
-/></span>
+            <span class="aioa-icon"><img src="<?php echo e($iconBase); ?>aioa-icon-type-<?php echo $i; ?>.svg" alt="" width="32" height="32" loading="lazy" /></span>
             <span class="visually-hidden">Type <?php echo $i; ?></span>
           </label>
         </div>

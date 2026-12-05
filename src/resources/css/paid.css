@@ -47,7 +47,7 @@ input[type="checkbox"].aioa-switch:checked { background: var(--btn-primary); }
 
 .aioa-switch-head { display: flex; align-items: center; gap: 14px; }
 .aioa-switch-head h2 label { cursor: pointer; }
-#settings-mobile-position-body { margin-top: 18px; }
+#settings-mobile-position-body { margin-top: 18px; } /* Craft CMS: ids are namespaced with "settings-" */
 
 /* Same grid as the desktop position (settings.css); the glyphs are phone shaped */
 .aioa-glyph.is-phone { width: 16px; height: 24px; border-radius: 4px; }
